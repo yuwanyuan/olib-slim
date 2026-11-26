@@ -26,7 +26,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.open_library.app"
+        // Fork variant installs side by side with the upstream app (same code,
+        // different applicationId → separate app, separate data sandbox).
+        // Override with: -PappId=com.example.other (or ORG_GRADLE_PROJECT_appId).
+        applicationId = (project.findProperty("appId") as String?)
+            ?: "com.open_library.slim"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

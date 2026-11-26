@@ -97,10 +97,10 @@ flutter_launcher_icons:
 
 # MSIX Packaging Configuration for Windows
 msix_config:
-  display_name: Olib
+  display_name: Olib Slim
   publisher: CN=Olib Team
   publisher_display_name: Olib Team
-  identity_name: com.olib.mobile
+  identity_name: com.olib.mobile.slim
   msix_version: 1.7.0.0
   logo_path: assets/icons/olib-app-logo.png
   capabilities: internetClient, internetClientServer

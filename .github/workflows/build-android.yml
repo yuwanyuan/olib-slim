@@ -145,8 +145,9 @@ jobs:
           cd build/app/outputs/flutter-apk
           v="${{ steps.pubspec.outputs.version }}"
 
-          # Rename to a clean, human-readable filename
-          mv app-release.apk "olib-v$v.apk"
+          # Rename to a clean, human-readable filename (fork build ships as
+          # olib-slim-* so it is not confused with the upstream APK)
+          mv app-release.apk "olib-slim-v$v.apk"
 
           # Drop any leftover unsigned/intermediate artifacts
           rm -f *.apk.sha1 *-debug.apk
@@ -162,7 +163,7 @@ jobs:
         run: |
           cd build/app/outputs/flutter-apk
           v="${{ steps.pubspec.outputs.version }}"
-          apk="olib-v$v.apk"
+          apk="olib-slim-v$v.apk"
           # build-tools includes apksigner; pick the latest available version
           apksigner_bin=$(ls -1 "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -n1)
           if [ -z "$apksigner_bin" ]; then
