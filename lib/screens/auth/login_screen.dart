@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:awesome_dialog/awesome_dialog.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/domain_provider.dart';
 import '../../routes/app_routes.dart';
 import '../../theme/app_colors.dart';
 import '../../services/update_service.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/app_toast.dart';
 import '../../widgets/domain_selector.dart';
 import '../../widgets/report_problem_button.dart';
@@ -130,62 +130,59 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       if (failureKind == LoginFailureKind.line) {
         // 线路被拦截 / 连接失败 —— 不是账号密码问题，提示切换线路。
         final cf = error == 'cf_blocked';
-        AwesomeDialog(
-          context: context,
-          dialogType: DialogType.warning,
-          animType: AnimType.bottomSlide,
+        showWarningDialog(
+          context,
           title: isZh ? '线路不可用' : 'Line Unavailable',
-          desc: isZh
+          message: isZh
               ? (cf
-                    ? '当前线路被 Cloudflare 拦截，请切换其他线路后重试。'
-                    : '当前线路连接失败（可能被拦截或线路不通），并非账号密码错误。请切换其他线路后重试。')
+                    ? '当前线路被 Cloudflare 拦截,请切换其他线路后重试。'
+                    : '当前线路连接失败(可能被拦截或线路不通),并非账号密码错误。请切换其他线路后重试。')
               : (cf
                     ? 'Current line is blocked by Cloudflare. Please switch to another line and try again.'
                     : 'Current line failed to connect (blocked or down) — not a credential error. Please switch lines and retry.'),
-          btnCancelText: isZh ? '关闭' : 'Close',
-          btnCancelOnPress: () {},
-          btnOkText: isZh ? '切换线路' : 'Switch Line',
-          btnOkColor: AppColors.primary,
-          btnOkOnPress: () {
+          cancelText: isZh ? '关闭' : 'Close',
+          okText: isZh ? '切换线路' : 'Switch Line',
+          okColor: AppColors.primary,
+          onOk: () {
             showDialog(
               context: context,
               builder: (_) => const DomainSelectionDialog(),
             );
           },
-        ).show();
+        );
       } else {
         final isCredentials = failureKind == LoginFailureKind.credentials;
         final detail =
             'Line: $lineName\nTime: $occurredAt\n'
             '${safeLoginErrorDetail(error, email, password)}';
-        AwesomeDialog(
-          context: context,
-          dialogType: DialogType.error,
-          animType: AnimType.bottomSlide,
+        showAppDialog(
+          context,
           title: isZh ? '登录失败' : 'Login Failed',
-          desc: isCredentials
+          icon: Icons.error_outline_rounded,
+          iconColor: Colors.red.shade600,
+          message: isCredentials
               ? (isZh
                     ? '用户未注册或账号密码错误'
                     : 'User not registered or incorrect credentials')
               : (isZh
-                    ? '登录失败，暂时无法确认原因。\n线路：$lineName\n时间：$occurredAt\n\n错误详情：${safeLoginErrorDetail(error, email, password)}'
+                    ? '登录失败,暂时无法确认原因。\n线路:$lineName\n时间:$occurredAt\n\n错误详情:${safeLoginErrorDetail(error, email, password)}'
                     : 'Login failed for an unknown reason.\nLine: $lineName\nTime: $occurredAt\n\nError details: ${safeLoginErrorDetail(error, email, password)}'),
-          // 原因不明的失败直接给反馈入口，错误详情自动带过去，不用再截图
-          btnCancelText: isCredentials ? null : (isZh ? '反馈此问题' : 'Report'),
-          btnCancelOnPress: isCredentials
+          // 原因不明的失败直接给反馈入口,错误详情自动带过去,不用再截图
+          cancelText: isCredentials ? null : (isZh ? '反馈此问题' : 'Report'),
+          onCancel: isCredentials
               ? null
               : () => openFeedbackForError(
                   context,
                   area: 'account',
                   summary: isZh
-                      ? '登录失败，原因不明'
+                      ? '登录失败,原因不明'
                       : 'Login failed for an unknown reason',
                   errorDetail: detail,
                 ),
-          btnOkText: isZh ? '确定' : 'OK',
-          btnOkColor: AppColors.primary,
-          btnOkOnPress: () {},
-        ).show();
+          okText: isZh ? '确定' : 'OK',
+          okColor: AppColors.primary,
+          onOk: () {},
+        );
       }
     }
   }

@@ -1,4 +1,3 @@
-import 'package:awesome_dialog/awesome_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:olib_api_plugin/olib_api_plugin.dart';
@@ -11,6 +10,7 @@ import '../../routes/app_routes.dart';
 import '../../screens/book_detail/widgets/download_quota_dialog.dart';
 import '../../services/update_service.dart';
 import '../../theme/app_colors.dart';
+import '../app_dialog.dart';
 import '../app_toast.dart';
 import '../domain_selector.dart';
 import '../update_dialog.dart';
@@ -45,21 +45,21 @@ class BookDownloadFlow {
 
     if (existingPath != null && context.mounted) {
       final isZh = Localizations.localeOf(context).languageCode == 'zh';
-      AwesomeDialog(
-        context: context,
-        dialogType: DialogType.info,
-        animType: AnimType.bottomSlide,
+      showAppDialog(
+        context,
         title: isZh ? '文件已存在' : 'File Already Exists',
-        desc: isZh
+        icon: Icons.info_outline_rounded,
+        iconColor: Colors.blue.shade600,
+        message: isZh
             ? '这本书已经下载过了。\n\n您可以打开现有文件或重新下载。'
             : 'This book has already been downloaded.\n\nYou can open the existing file or download again.',
-        btnCancelText: isZh ? '打开文件' : 'Open File',
-        btnCancelColor: Colors.green,
-        btnCancelOnPress: () => OpenFilex.open(existingPath),
-        btnOkText: isZh ? '重新下载' : 'Download Again',
-        btnOkColor: AppColors.primary,
-        btnOkOnPress: () => _kickoff(context, ref, book),
-      ).show();
+        cancelText: isZh ? '打开文件' : 'Open File',
+        cancelColor: Colors.green,
+        onCancel: () => OpenFilex.open(existingPath),
+        okText: isZh ? '重新下载' : 'Download Again',
+        okColor: AppColors.primary,
+        onOk: () => _kickoff(context, ref, book),
+      );
       return;
     }
 

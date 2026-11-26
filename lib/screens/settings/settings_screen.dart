@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:awesome_dialog/awesome_dialog.dart';
 import '../../providers/auth_provider.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/gradient_app_bar.dart';
 import '../../widgets/update_dialog.dart';
 import '../../routes/app_routes.dart';
@@ -145,19 +145,16 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   void _confirmLogout(BuildContext context, WidgetRef ref, bool isZh) {
-    AwesomeDialog(
-      context: context,
-      dialogType: DialogType.warning,
-      animType: AnimType.bottomSlide,
-      title: isZh ? '退出登录？' : 'Log out?',
-      desc: isZh
+    showWarningDialog(
+      context,
+      title: isZh ? '退出登录?' : 'Log out?',
+      message: isZh
           ? '退出后需要重新输入账号密码登录。'
           : 'You will need to log in again with your credentials.',
-      btnCancelText: isZh ? '取消' : 'Cancel',
-      btnCancelOnPress: () {},
-      btnOkText: isZh ? '退出' : 'Log out',
-      btnOkColor: AppColors.error,
-      btnOkOnPress: () async {
+      cancelText: isZh ? '取消' : 'Cancel',
+      okText: isZh ? '退出' : 'Log out',
+      okColor: AppColors.error,
+      onOk: () async {
         await ref.read(authProvider.notifier).logout();
         if (context.mounted) {
           Navigator.of(
@@ -165,6 +162,6 @@ class SettingsScreen extends ConsumerWidget {
           ).pushNamedAndRemoveUntil(AppRoutes.login, (route) => false);
         }
       },
-    ).show();
+    );
   }
 }
