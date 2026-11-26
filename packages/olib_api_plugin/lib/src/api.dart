@@ -473,14 +473,19 @@ class ZLibraryApi {
 
   /// Convert an HTTP error response into the app's error vocabulary, keeping
   /// the upstream `{"success":0,"error":"..."}` detail when present.
-  _ApiFailure _failureFromHttp(Response<String> response) {
+  _ApiFailure _failureFromHttp(Response<dynamic> response) {
     final status = response.statusCode ?? 0;
     if (status >= 300 && status < 400) {
       throw _UpstreamBlocked('HTTP $status redirect');
     }
-    final body = response.data ?? '';
+    final body = response.data;
+    if (body is Map) {
+      final detail = _str(body['error']) ?? _str(body['message']);
+      if (detail != null) return _ApiFailure(detail);
+    }
+    final text = body is String ? body : '';
     try {
-      final json = jsonDecode(body);
+      final json = jsonDecode(text);
       if (json is Map) {
         final detail = _str(json['error']) ?? _str(json['message']);
         if (detail != null) return _ApiFailure(detail);
