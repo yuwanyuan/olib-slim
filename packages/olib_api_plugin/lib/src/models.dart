@@ -47,14 +47,14 @@ class User {
   final String id;
   final String name;
   final String email;
-  final String? remixUserkey;
+  final String remixUserkey;
   final int downloadsLeft;
 
   const User({
     required this.id,
     required this.name,
     required this.email,
-    this.remixUserkey,
+    this.remixUserkey = '',
     this.downloadsLeft = 0,
   });
 }

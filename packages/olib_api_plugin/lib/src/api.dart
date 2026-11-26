@@ -293,7 +293,7 @@ class ZLibraryApi {
   Future<Map<String, dynamic>> getBookComments(String bookId) async {
     try {
       final payload = await _request('GET', '/papi/comments/book/$bookId/0');
-      return _asMap(payload);
+      return Map<String, dynamic>.from(_asMap(payload));
     } on _UpstreamBlocked catch (e) {
       return {'success': false, 'error': 'cf_blocked (${e.detail})'};
     } on _ApiFailure catch (e) {
@@ -511,7 +511,7 @@ class ZLibraryApi {
       id: id,
       name: _str(user['name']) ?? '',
       email: _str(user['email']) ?? '',
-      remixUserkey: _remixUserKey,
+      remixUserkey: _remixUserKey ?? '',
       downloadsLeft: limit >= today ? limit - today : 0,
     );
   }

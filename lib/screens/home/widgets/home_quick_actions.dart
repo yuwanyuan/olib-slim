@@ -46,14 +46,8 @@ class _QuickAction {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-  final bool highlight;
 
-  const _QuickAction(
-    this.icon,
-    this.label,
-    this.onTap, {
-    this.highlight = false,
-  });
+  const _QuickAction(this.icon, this.label, this.onTap);
 }
 
 class _QuickActionTile extends StatelessWidget {
@@ -64,28 +58,22 @@ class _QuickActionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final hl = action.highlight;
-    final fg = hl ? Colors.white : cs.primary;
     return Material(
-      color: hl ? AppColors.primary : cs.surface,
+      color: cs.surface,
       borderRadius: BorderRadius.circular(14),
-      elevation: hl ? 3 : 0,
-      shadowColor: AppColors.primary.withValues(alpha: 0.4),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
         onTap: action.onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
-          decoration: hl
-              ? null
-              : BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: cs.outlineVariant),
-                ),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: cs.outlineVariant),
+          ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(action.icon, color: fg, size: 24),
+              Icon(action.icon, color: cs.primary, size: 24),
               const SizedBox(height: 6),
               Text(
                 action.label,
@@ -94,7 +82,7 @@ class _QuickActionTile extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: hl ? Colors.white : cs.onSurface,
+                  color: cs.onSurface,
                 ),
               ),
             ],
