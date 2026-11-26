@@ -6,7 +6,9 @@ name: Analyze
 
 on:
   push:
-    branches: [main, master]
+    # All branches: upstream merges are resolved on a dedicated branch first,
+    # and analysis must run there before the merge reaches main.
+    branches: ['**']
   pull_request:
   workflow_dispatch:
 
