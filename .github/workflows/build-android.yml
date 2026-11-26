@@ -136,18 +136,20 @@ jobs:
           echo "Keystore restored. File sizes:"
           wc -c android/app/olib-release-key.jks android/key.properties
 
-      - name: Build release APK
-        run: flutter build apk --release
+      - name: Build release APK (per-ABI splits)
+        run: flutter build apk --release --split-per-abi
 
-      - name: Rename APK and compute checksum
+      - name: Rename APKs and compute checksums
         id: artifacts
         run: |
           cd build/app/outputs/flutter-apk
           v="${{ steps.pubspec.outputs.version }}"
 
-          # Rename to a clean, human-readable filename (fork build ships as
-          # olib-slim-* so it is not confused with the upstream APK)
-          mv app-release.apk "olib-slim-v$v.apk"
+          # One APK per ABI: phones only download their own native libs
+          # (universal build bundles all three → ~3x the size).
+          mv app-arm64-v8a-release.apk "olib-slim-v$v-arm64-v8a.apk"
+          mv app-armeabi-v7a-release.apk "olib-slim-v$v-armeabi-v7a.apk"
+          mv app-x86_64-release.apk "olib-slim-v$v-x86_64.apk"
 
           # Drop any leftover unsigned/intermediate artifacts
           rm -f *.apk.sha1 *-debug.apk
@@ -162,15 +164,16 @@ jobs:
       - name: Verify keystore signature
         run: |
           cd build/app/outputs/flutter-apk
-          v="${{ steps.pubspec.outputs.version }}"
-          apk="olib-slim-v$v.apk"
           # build-tools includes apksigner; pick the latest available version
           apksigner_bin=$(ls -1 "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -n1)
           if [ -z "$apksigner_bin" ]; then
             echo "::warning::apksigner not found, skipping verification"
             exit 0
           fi
-          "$apksigner_bin" verify --print-certs "$apk"
+          for apk in olib-slim-*.apk; do
+            echo "== $apk =="
+            "$apksigner_bin" verify --print-certs "$apk"
+          done
 
       - name: Cleanup signing material (defence in depth)
         if: always()

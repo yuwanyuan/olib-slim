@@ -63,8 +63,15 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // R8 + resource shrinking cut the dex/resources substantially.
+            // Native libs (the bulk of the APK) are unaffected; ship
+            // per-ABI APKs (see the CI build step) to avoid bundling all three.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }
