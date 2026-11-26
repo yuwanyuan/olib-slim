@@ -418,32 +418,36 @@ class ZLibraryApi {
     String? form,
     bool allowNonOk = false,
   }) async {
-    final response = await _dio.request<String>(
-      path,
-      data: form,
-      options: Options(
-        method: method,
-        responseType: ResponseType.plain,
-        headers: {
-          ..._authCookie,
-          if (form != null)
-            'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
-        },
-        validateStatus:
-            allowNonOk ? (status) => status != null && status < 500 : null,
-      ),
-    );
+    Response<String> response;
+    try {
+      response = await _dio.request<String>(
+        path,
+        data: form,
+        options: Options(
+          method: method,
+          responseType: ResponseType.plain,
+          headers: {
+            ..._authCookie,
+            if (form != null)
+              'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
+          },
+          validateStatus:
+              allowNonOk ? (status) => status != null && status < 500 : null,
+        ),
+      );
+    } on DioException catch (e) {
+      final failed = e.response;
+      // No HTTP response at all → genuine network failure; let callers treat
+      // it as transient (the app keeps cached credentials on these).
+      if (failed == null) rethrow;
+      throw _failureFromHttp(failed);
+    }
+
     final status = response.statusCode ?? 0;
 
     // DiamWall-style self-redirects mean the anti-bot layer took over.
     if (status >= 300 && status < 400) {
       throw _UpstreamBlocked('HTTP $status redirect');
-    }
-    if (status == 401 || status == 403) {
-      throw _ApiFailure('unauthorized (HTTP $status)');
-    }
-    if (status == 429) {
-      throw const _ApiFailure('too many requests (HTTP 429)');
     }
 
     final body = response.data ?? '';
@@ -465,6 +469,32 @@ class ZLibraryApi {
       }
     }
     return json;
+  }
+
+  /// Convert an HTTP error response into the app's error vocabulary, keeping
+  /// the upstream `{"success":0,"error":"..."}` detail when present.
+  _ApiFailure _failureFromHttp(Response<String> response) {
+    final status = response.statusCode ?? 0;
+    if (status >= 300 && status < 400) {
+      throw _UpstreamBlocked('HTTP $status redirect');
+    }
+    final body = response.data ?? '';
+    try {
+      final json = jsonDecode(body);
+      if (json is Map) {
+        final detail = _str(json['error']) ?? _str(json['message']);
+        if (detail != null) return _ApiFailure(detail);
+      }
+    } on FormatException {
+      // fall through to status-based messages
+    }
+    if (status == 401 || status == 403) {
+      return _ApiFailure('unauthorized (HTTP $status)');
+    }
+    if (status == 429) {
+      return const _ApiFailure('too many requests (HTTP 429)');
+    }
+    return _ApiFailure('upstream replied HTTP $status');
   }
 
   Future<ApiResponse<List<Book>>> _bookList(
