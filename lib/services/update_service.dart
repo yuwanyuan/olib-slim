@@ -3,29 +3,34 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'hive_service.dart';
-import 'update/mindset_update.dart';
+import 'update/update_models.dart';
 
-export 'update/mindset_update.dart' show UpdateLink;
+export 'update/update_models.dart' show UpdateLink;
 
-/// Update checker service for checking new app versions.
+/// Update checker for **this fork's** GitHub Releases.
 ///
-/// 数据源：MindSet（www.11xy.cn）项目查更新接口，国内可直连（同电脑端 update_check.rs）：
-/// - `update-check?current=` → 最新版本、是否强制更新、各版本说明、项目页（判定在服务端）
-/// - `sources`               → 公开网盘下载链接（取不到只剩官网 / GitHub 按钮）
+/// 数据源:`GET https://api.github.com/repos/yuwanyuan/olib-mobile/releases/latest`
+/// - `tag_name` → 最新版本(去掉前缀 `v`)
+/// - `body`     → 更新说明
+/// - `assets[]` → 按 ABI 拆分的 APK 直链(arm64 / armeabi-v7a / x86_64)
 ///
-/// 网络请求 24h 一次，但每次的响应会连同当时的版本号缓存进 Hive：跳过请求时用缓存
-/// 重新计算状态，保证强制更新在 App 重启后依然生效；App 升级后缓存自动作废。
+/// 与上游 MindSet 清单解耦:不再上报当前版本给第三方服务,也没有“强制更新”
+/// 概念(forceUpdate 恒为 false)。请求 24h 一次,结果按版本号缓存进 Hive。
 class UpdateService {
-  static const String _apiBase = 'https://www.11xy.cn/api/projects/olib-mobile';
+  static const String _owner = 'yuwanyuan';
+  static const String _repo = 'olib-mobile';
 
-  /// GitHub Releases 页：备用下载渠道
-  static const String _githubReleasesUrl =
-      'https://github.com/shiyi-0x7f/olib-mobile/releases/latest';
+  /// Fork 的 Release 清单:版本、说明、APK 直链都来自这里。
+  static const String _latestReleaseApi =
+      'https://api.github.com/repos/$_owner/$_repo/releases/latest';
+
+  /// GitHub Releases 页:兜底下载入口
+  static const String _releasesPage =
+      'https://github.com/$_owner/$_repo/releases/latest';
 
   static const String _lastCheckKey = 'last_update_check';
   static const String _dismissedVersionKey = 'dismissed_version';
-  static const String _cachedUpdateKey = 'update_cached_mindset';
-  static const String _cachedSourcesKey = 'update_cached_sources';
+  static const String _cachedReleaseKey = 'update_cached_github_release';
   static const String _cachedForVersionKey = 'update_cached_for_version';
 
   /// Check interval: once per day
@@ -35,20 +40,19 @@ class UpdateService {
   /// Remote version info
   static String? latestVersion;
   static String? currentVersion;
-  static String? downloadUrl = mindsetProjectPageUrl;
-  static String? releaseUrl = _githubReleasesUrl;
+
+  /// Fork 没有独立官网,下载入口是 Release 页 + APK 直链
+  static String? downloadUrl;
+  static String? releaseUrl = _releasesPage;
   static Map<String, String>? changelog;
   static List<UpdateLink> links = const [];
   static bool forceUpdate = false;
   static bool hasUpdate = false;
 
-  /// Flag to indicate app is blocked due to force update
-  /// When true, search and download features should be disabled
+  /// Flag to indicate app is blocked due to force update (always false here).
   static bool isBlocked = false;
 
   /// Check for updates (non-blocking, silent on errors)
-  ///
-  /// 未到检查间隔时不发请求，直接用上次缓存的 Release 计算结果。
   static Future<bool> checkForUpdate({bool force = false}) async {
     try {
       currentVersion ??= (await PackageInfo.fromPlatform()).version;
@@ -61,87 +65,132 @@ class UpdateService {
       }
 
       final current = currentVersion!;
-      // 查更新与下载渠道并发；渠道失败只记日志，退回官网 / GitHub 按钮
-      final results = await Future.wait([
-        _getJson(
-          Uri.parse(
-            '$_apiBase/update-check',
-          ).replace(queryParameters: {'current': current}),
-        ),
-        _getJson(Uri.parse('$_apiBase/sources')).catchError((Object e) {
-          debugPrint('UpdateService: sources failed: $e');
-          return null;
-        }),
-      ]);
-      final update = results[0];
-      if (update is! Map<String, dynamic>) {
-        debugPrint('UpdateService: unexpected update-check response');
+      final response = await http
+          .get(
+            Uri.parse(_latestReleaseApi),
+            headers: {
+              'Accept': 'application/vnd.github+json',
+              'User-Agent': 'Olib-Slim',
+            },
+          )
+          .timeout(_timeout);
+
+      if (response.statusCode != 200) {
+        debugPrint('UpdateService: HTTP ${response.statusCode}');
         return _applyCached();
       }
-      final sources = results[1] is List ? results[1] as List : const [];
+
+      final release = json.decode(utf8.decode(response.bodyBytes));
+      if (release is! Map<String, dynamic>) {
+        debugPrint('UpdateService: unexpected release payload');
+        return _applyCached();
+      }
 
       final box = HiveService.settingsBox;
-      await box.put(_cachedUpdateKey, json.encode(update));
-      await box.put(_cachedSourcesKey, json.encode(sources));
+      await box.put(_cachedReleaseKey, json.encode(release));
       await box.put(_cachedForVersionKey, current);
       await box.put(_lastCheckKey, DateTime.now().millisecondsSinceEpoch);
 
-      return _apply(update, sources);
+      return _apply(release);
     } catch (e) {
       debugPrint('UpdateService: Error checking for update: $e');
       return _applyCached();
     }
   }
 
-  static Future<Object?> _getJson(Uri uri) async {
-    final response = await http
-        .get(uri, headers: {'User-Agent': 'Olib-Mobile'})
-        .timeout(_timeout);
-    if (response.statusCode != 200) {
-      throw Exception('HTTP ${response.statusCode} for ${uri.path}');
-    }
-    return json.decode(utf8.decode(response.bodyBytes));
-  }
-
-  /// 缓存只在版本号未变时有效：服务端结论是相对于请求时上报的版本算出的
+  /// 缓存只在版本号未变时有效
   static bool _applyCached() {
     final box = HiveService.settingsBox;
-    final raw = box.get(_cachedUpdateKey) as String?;
+    final raw = box.get(_cachedReleaseKey) as String?;
     if (raw == null ||
         currentVersion == null ||
         box.get(_cachedForVersionKey) != currentVersion) {
       return false;
     }
     try {
-      final update = json.decode(raw);
-      final sources = json.decode(
-        box.get(_cachedSourcesKey) as String? ?? '[]',
-      );
-      if (update is! Map<String, dynamic>) return false;
-      return _apply(update, sources is List ? sources : const []);
+      final release = json.decode(raw);
+      if (release is! Map<String, dynamic>) return false;
+      return _apply(release);
     } on FormatException catch (e) {
       debugPrint('UpdateService: bad update cache: $e');
       return false;
     }
   }
 
-  static bool _apply(Map<String, dynamic> updateJson, List<dynamic> sources) {
+  static bool _apply(Map<String, dynamic> release) {
     final current = currentVersion!;
-    final update = MindsetUpdate.fromJson(updateJson, current);
+    final tag = (release['tag_name'] as String?)?.trim() ?? '';
+    final latest = tag.replaceFirst(RegExp(r'^[vV]'), '');
 
-    latestVersion = update.latestVersion;
-    downloadUrl = update.pageUrl;
-    links = parseSourceLinks(sources);
-    changelog = {'zh': update.notes, 'en': update.notes};
-    hasUpdate = update.hasUpdate;
-    forceUpdate = update.hasUpdate && update.force;
-    isBlocked = forceUpdate;
+    latestVersion = latest.isEmpty ? current : latest;
+    final body = (release['body'] as String?)?.trim() ?? '';
+    final htmlUrl = (release['html_url'] as String?)?.trim();
+    releaseUrl = htmlUrl != null && htmlUrl.startsWith('http')
+        ? htmlUrl
+        : _releasesPage;
+    downloadUrl = null; // fork 只有 GitHub 渠道
+    changelog = {'zh': body, 'en': body};
+    links = _apkLinks(release['assets']);
+    hasUpdate = latest.isNotEmpty && _compareVersions(latest, current) > 0;
+    forceUpdate = false;
+    isBlocked = false;
 
     debugPrint(
       'UpdateService: Current=$current, Latest=$latestVersion, '
-      'HasUpdate=$hasUpdate, Force=$forceUpdate, Links=${links.length}',
+      'HasUpdate=$hasUpdate, Links=${links.length}',
     );
     return hasUpdate;
+  }
+
+  /// 只取 APK;arm64 优先(绝大多数手机),其次 armeabi-v7a、x86_64
+  static List<UpdateLink> _apkLinks(Object? assets) {
+    if (assets is! List) return const [];
+    final picked = <(int, UpdateLink)>[];
+    for (final asset in assets) {
+      if (asset is! Map) continue;
+      final name = asset['name'];
+      final url = asset['browser_download_url'];
+      if (name is! String || url is! String) continue;
+      if (!name.endsWith('.apk') || !url.startsWith('http')) continue;
+      late final int rank;
+      late final String label;
+      if (name.contains('arm64')) {
+        rank = 0;
+        label = 'APK · arm64-v8a';
+      } else if (name.contains('armeabi')) {
+        rank = 1;
+        label = 'APK · armeabi-v7a';
+      } else if (name.contains('x86_64')) {
+        rank = 2;
+        label = 'APK · x86_64';
+      } else {
+        rank = 3;
+        label = 'APK';
+      }
+      picked.add((rank, UpdateLink(label, url)));
+    }
+    picked.sort((a, b) => a.$1.compareTo(b.$1));
+    return [for (final p in picked) p.$2];
+  }
+
+  /// 语义化版本比较(忽略 build 号与预发布后缀),a > b 返回 1
+  static int _compareVersions(String a, String b) {
+    List<int> parse(String v) {
+      final core = v.split('+').first.split('-').first;
+      return core
+          .split('.')
+          .map((p) => int.tryParse(p.trim()) ?? 0)
+          .toList();
+    }
+
+    final pa = parse(a);
+    final pb = parse(b);
+    for (var i = 0; i < 3; i++) {
+      final x = i < pa.length ? pa[i] : 0;
+      final y = i < pb.length ? pb[i] : 0;
+      if (x != y) return x.compareTo(y);
+    }
+    return 0;
   }
 
   /// Check if we should perform update check
