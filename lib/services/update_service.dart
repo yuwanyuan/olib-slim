@@ -130,8 +130,8 @@ class UpdateService {
         : _releasesPage;
     downloadUrl = null; // fork 只有 GitHub 渠道
     changelog = {'zh': body, 'en': body};
-    links = _apkLinks(release['assets']);
-    hasUpdate = latest.isNotEmpty && _compareVersions(latest, current) > 0;
+    links = apkLinks(release['assets']);
+    hasUpdate = latest.isNotEmpty && compareVersions(latest, current) > 0;
     forceUpdate = false;
     isBlocked = false;
 
@@ -143,7 +143,7 @@ class UpdateService {
   }
 
   /// 只取 APK;arm64 优先(绝大多数手机),其次 armeabi-v7a、x86_64
-  static List<UpdateLink> _apkLinks(Object? assets) {
+  static List<UpdateLink> apkLinks(Object? assets) {
     if (assets is! List) return const [];
     final picked = <(int, UpdateLink)>[];
     for (final asset in assets) {
@@ -174,7 +174,7 @@ class UpdateService {
   }
 
   /// 语义化版本比较(忽略 build 号与预发布后缀),a > b 返回 1
-  static int _compareVersions(String a, String b) {
+  static int compareVersions(String a, String b) {
     List<int> parse(String v) {
       final core = v.split('+').first.split('-').first;
       return core
