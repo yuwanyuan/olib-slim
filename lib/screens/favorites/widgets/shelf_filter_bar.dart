@@ -1,22 +1,13 @@
 import 'package:flutter/material.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../../models/unified_shelf_item.dart';
 
 class ShelfFilterBar extends StatelessWidget {
   const ShelfFilterBar({
     super.key,
-    required this.wereadCount,
-    required this.libraryCount,
-    required this.source,
-    required this.onSourceChanged,
     required this.isListView,
     required this.onViewChanged,
   });
 
-  final int wereadCount;
-  final int libraryCount;
-  final ShelfSource? source;
-  final ValueChanged<ShelfSource?> onSourceChanged;
   final bool isListView;
   final ValueChanged<bool> onViewChanged;
 
@@ -29,19 +20,7 @@ class ShelfFilterBar extends StatelessWidget {
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
-              children: [
-                _chip(l.get('shelf_all'), null),
-                const SizedBox(width: 8),
-                _chip(
-                  '${l.get('shelf_source_weread')} $wereadCount',
-                  ShelfSource.weread,
-                ),
-                const SizedBox(width: 8),
-                _chip(
-                  '${l.get('shelf_source_library')} $libraryCount',
-                  ShelfSource.library,
-                ),
-              ],
+              children: [_chip(l.get('shelf_all'))],
             ),
           ),
         ),
@@ -56,11 +35,8 @@ class ShelfFilterBar extends StatelessWidget {
     );
   }
 
-  Widget _chip(String label, ShelfSource? value) => ShelfChip(
-    label: label,
-    selected: source == value,
-    onSelected: () => onSourceChanged(value),
-  );
+  Widget _chip(String label) =>
+      ShelfChip(label: label, selected: true, onSelected: () {});
 }
 
 /// 书架统一的胶囊筛选 chip；[dense] 用于次级（分类）筛选行。

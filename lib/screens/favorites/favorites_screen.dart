@@ -1,13 +1,10 @@
 import 'dart:io';
 
-import 'package:android_intent_plus/android_intent.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:olib_api_plugin/olib_api_plugin.dart';
 import 'package:open_filex/open_filex.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../models/unified_shelf_item.dart';
@@ -15,17 +12,11 @@ import '../../providers/books_provider.dart';
 import '../../providers/download_provider.dart';
 import '../../providers/shelf_categories_provider.dart';
 import '../../providers/shelf_provider.dart';
-import '../../providers/weread_provider.dart';
-import '../../routes/app_routes.dart';
 import '../../screens/book_detail/book_detail_screen.dart';
 import '../../screens/search/search_screen.dart';
-import '../../screens/weread/weread_mobile_hub_screen.dart';
-import '../../services/booklist_share_codec.dart';
-import '../../services/share_intent_handler.dart';
 import '../../widgets/app_toast.dart';
 import 'widgets/shelf_book_item.dart';
 import 'widgets/shelf_filter_bar.dart';
-import 'widgets/shelf_import_handler.dart';
 
 enum _ShelfSort { defaultOrder, title, author }
 
@@ -43,8 +34,7 @@ class FavoritesScreen extends ConsumerStatefulWidget {
   ConsumerState<FavoritesScreen> createState() => _FavoritesScreenState();
 }
 
-class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
-    with ShelfImportHandler {
+class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
   static const _uncategorized = '__uncategorized__';
 
   final _searchController = TextEditingController();
@@ -65,17 +55,10 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
     final l = AppLocalizations.of(context);
     final shelf = ref.watch(unifiedShelfProvider);
     final library = ref.watch(savedBooksProvider);
-    final weread = ref.watch(wereadShelfProvider);
     final categories = ref.watch(shelfCategoriesProvider);
     final source = ref.watch(shelfFilterProvider);
     final downloads = ref.watch(downloadProvider);
-    final hasSourceError = _sourceError(source, library, weread);
-
-    ref.listen<BooklistShareData?>(pendingBooklistImportProvider, (prev, next) {
-      if (next == null) return;
-      ref.read(pendingBooklistImportProvider.notifier).state = null;
-      runImport(l, next);
-    });
+    final hasSourceError = _sourceError(source, library);
 
     final allItems = shelf.valueOrNull ?? <UnifiedShelfItem>[];
     final visible = _filteredItems(allItems, source, categories);
@@ -90,10 +73,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
               onRefresh: () async {
-                await Future.wait([
-                  ref.read(savedBooksProvider.notifier).loadSavedBooks(),
-                  ref.refresh(wereadShelfProvider.future),
-                ]);
+                await ref.read(savedBooksProvider.notifier).loadSavedBooks();
               },
               child: CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -106,18 +86,6 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
                         children: [
                           if (!_isSelectMode) _searchBar(l),
                           ShelfFilterBar(
-                            wereadCount: allItems
-                                .where(
-                                  (item) => item.source == ShelfSource.weread,
-                                )
-                                .length,
-                            libraryCount: allItems
-                                .where(
-                                  (item) => item.source == ShelfSource.library,
-                                )
-                                .length,
-                            source: source,
-                            onSourceChanged: _changeSource,
                             isListView: _isListView,
                             onViewChanged: (value) =>
                                 setState(() => _isListView = value),
@@ -135,24 +103,14 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
                       child: _emptyState(l, source, hasSourceError),
                     )
                   else ...[
-                    if (source == null || source == ShelfSource.weread)
-                      _sourceGroup(
-                        l,
-                        ShelfSource.weread,
-                        visible,
-                        categories,
-                        downloads,
-                        showHeader: source == null,
-                      ),
-                    if (source == null || source == ShelfSource.library)
-                      _sourceGroup(
-                        l,
-                        ShelfSource.library,
-                        visible,
-                        categories,
-                        downloads,
-                        showHeader: source == null,
-                      ),
+                    _sourceGroup(
+                      l,
+                      ShelfSource.library,
+                      visible,
+                      categories,
+                      downloads,
+                      showHeader: source == null,
+                    ),
                     const SliverPadding(padding: EdgeInsets.only(bottom: 28)),
                   ],
                 ],
@@ -199,13 +157,8 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
     return result;
   }
 
-  bool _sourceError(
-    ShelfSource? source,
-    AsyncValue<dynamic> library,
-    AsyncValue<dynamic> weread,
-  ) {
-    return (source != ShelfSource.weread && library.hasError) ||
-        (source != ShelfSource.library && weread.hasError);
+  bool _sourceError(ShelfSource? source, AsyncValue<dynamic> library) {
+    return source != ShelfSource.library && library.hasError;
   }
 
   Widget _appBar(AppLocalizations l, Set<int> visibleIds) {
@@ -243,47 +196,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
           icon: const Icon(Icons.label_outline_rounded),
           onPressed: _manageCategories,
         ),
-        PopupMenuButton<ImportSource>(
-          tooltip: l.get('import_booklist'),
-          icon: const Icon(Icons.file_download_outlined),
-          onSelected: (source) => handleImport(l, source),
-          itemBuilder: (_) => [
-            _importItem(
-              ImportSource.scan,
-              Icons.qr_code_scanner_rounded,
-              l.get('import_from_scan'),
-            ),
-            _importItem(
-              ImportSource.paste,
-              Icons.content_paste_rounded,
-              l.get('import_from_paste'),
-            ),
-            _importItem(
-              ImportSource.file,
-              Icons.insert_drive_file_outlined,
-              l.get('import_from_file'),
-            ),
-            _importItem(
-              ImportSource.lan,
-              Icons.computer_outlined,
-              l.get('import_from_computer'),
-            ),
-          ],
-        ),
       ],
-    );
-  }
-
-  PopupMenuItem<ImportSource> _importItem(
-    ImportSource source,
-    IconData icon,
-    String label,
-  ) {
-    return PopupMenuItem(
-      value: source,
-      child: Row(
-        children: [Icon(icon), const SizedBox(width: 12), Text(label)],
-      ),
     );
   }
 
@@ -448,12 +361,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
         title: Text(l.get('shelf_source_load_failed')),
         trailing: TextButton(
           onPressed: () {
-            if (source != ShelfSource.weread) {
-              ref.read(savedBooksProvider.notifier).loadSavedBooks();
-            }
-            if (source != ShelfSource.library) {
-              ref.invalidate(wereadShelfProvider);
-            }
+            ref.read(savedBooksProvider.notifier).loadSavedBooks();
           },
           child: Text(l.get('retry')),
         ),
@@ -515,19 +423,18 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
 
   Widget _groupHeader(AppLocalizations l, ShelfSource source, int count) {
     final theme = Theme.of(context);
-    final weread = source == ShelfSource.weread;
     return Padding(
       padding: const EdgeInsets.fromLTRB(_gridPadding, 12, _gridPadding, 8),
       child: Row(
         children: [
           Icon(
-            weread ? Icons.wechat_rounded : Icons.library_books_rounded,
+            Icons.library_books_rounded,
             size: 18,
             color: theme.colorScheme.primary,
           ),
           const SizedBox(width: 6),
           Text(
-            l.get(weread ? 'shelf_source_weread' : 'shelf_source_library'),
+            l.get('shelf_source_library'),
             style: theme.textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.w700,
             ),
@@ -627,15 +534,11 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
         ? l.get('shelf_source_load_failed')
         : filtered
         ? l.get('shelf_no_matches')
-        : source == ShelfSource.weread
-        ? l.get('weread_shelf_empty')
         : l.get('shelf_empty');
     final message = hasSourceError
         ? l.get('shelf_retry_hint')
         : filtered
         ? l.get('shelf_try_other_filter')
-        : source == ShelfSource.weread
-        ? l.get('shelf_weread_empty_hint')
         : l.get('shelf_empty_message');
     return Center(
       child: Padding(
@@ -658,24 +561,13 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
             FilledButton.tonal(
               onPressed: hasSourceError
                   ? () {
-                      if (source != ShelfSource.weread) {
-                        ref.read(savedBooksProvider.notifier).loadSavedBooks();
-                      }
-                      if (source != ShelfSource.library) {
-                        ref.invalidate(wereadShelfProvider);
-                      }
+                      ref.read(savedBooksProvider.notifier).loadSavedBooks();
                     }
                   : filtered
                   ? () => setState(() {
                       _searchController.clear();
                       _selectedCategoryId = null;
                     })
-                  : source == ShelfSource.weread
-                  ? () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const WereadMobileHubScreen(),
-                      ),
-                    )
                   : () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => const SearchScreen(),
@@ -686,8 +578,6 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
                     ? l.get('retry')
                     : filtered
                     ? l.get('shelf_clear_filters')
-                    : source == ShelfSource.weread
-                    ? l.get('shelf_open_weread')
                     : l.get('shelf_find_books'),
               ),
             ),
@@ -734,12 +624,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
                   icon: Icons.delete_outline_rounded,
                   label: l.get('batch_remove'),
                   onPressed: () =>
-                      confirmBatchRemove(l, _selectedBookIds, _exitSelectMode),
-                ),
-                _selectionAction(
-                  icon: Icons.share_rounded,
-                  label: l.get('share_booklist'),
-                  onPressed: () => showSharePreview(l, _selectedBookIds),
+                      _confirmBatchRemove(l, _selectedBookIds, _exitSelectMode),
                 ),
               ],
             ),
@@ -779,12 +664,6 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
       _toggleSelect(id);
       return;
     }
-    if (item.source == ShelfSource.weread) {
-      Navigator.of(
-        context,
-      ).pushNamed(AppRoutes.wereadBookDetail, arguments: item.rawBookId);
-      return;
-    }
     final book = item.displayBook.original;
     if (book is Book) {
       Navigator.of(context).push(
@@ -813,31 +692,6 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
         if (mounted) _message(error.toString());
       }
       return;
-    }
-    final uri = Uri.tryParse(item.deepLink ?? '');
-    if (item.source == ShelfSource.weread &&
-        uri != null &&
-        uri.hasScheme &&
-        !kIsWeb) {
-      try {
-        if (defaultTargetPlatform == TargetPlatform.android) {
-          await AndroidIntent(
-            action: 'android.intent.action.VIEW',
-            data: uri.toString(),
-            package: 'com.tencent.weread',
-          ).launch();
-          return;
-        }
-        if (defaultTargetPlatform == TargetPlatform.iOS &&
-            await launchUrl(
-              uri,
-              mode: LaunchMode.externalNonBrowserApplication,
-            )) {
-          return;
-        }
-      } catch (error) {
-        debugPrint('Could not open WeRead: ${error.runtimeType}');
-      }
     }
     if (mounted) _onItemTap(item);
   }
@@ -868,9 +722,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
               ListTile(
                 leading: const Icon(Icons.menu_book_rounded),
                 title: Text(
-                  item.source == ShelfSource.weread
-                      ? l.get('shelf_continue_reading')
-                      : local != null
+                  local != null
                       ? l.get('open_file')
                       : l.get('shelf_view_details'),
                 ),
@@ -902,11 +754,6 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
     }
   }
 
-  void _changeSource(ShelfSource? value) {
-    _exitSelectMode();
-    ref.read(shelfFilterProvider.notifier).state = value;
-  }
-
   void _toggleSelect(int id) => setState(() {
     if (!_selectedBookIds.add(id)) _selectedBookIds.remove(id);
   });
@@ -925,6 +772,46 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
       _isSelectMode = false;
       _selectedBookIds.clear();
     });
+  }
+
+  Future<void> _batchRemove(Set<int> selectedIds) async {
+    final notifier = ref.read(savedBooksProvider.notifier);
+    for (final id in selectedIds.toList()) {
+      await notifier.unsaveBook(id.toString());
+    }
+  }
+
+  void _confirmBatchRemove(
+    AppLocalizations l,
+    Set<int> selectedIds,
+    VoidCallback onDone,
+  ) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l.get('confirm_remove_title')),
+        content: Text(
+          l.get('confirm_remove_msg').replaceAll('%d', '${selectedIds.length}'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(l.get('cancel')),
+          ),
+          FilledButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await _batchRemove(selectedIds);
+              onDone();
+            },
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.red[400],
+            ),
+            child: Text(l.get('remove')),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<String?> _categoryNameDialog({String? initial}) async {

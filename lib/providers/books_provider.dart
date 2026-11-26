@@ -3,7 +3,6 @@ import 'package:olib_api_plugin/olib_api_plugin.dart';
 import '../models/display_book.dart';
 import '../services/storage_service.dart';
 import 'zlibrary_provider.dart';
-import 'weread_provider.dart';
 
 // ── Book Details ────────────────────────────────────────────────────
 
@@ -55,30 +54,12 @@ final recommendedBooksProvider = FutureProvider<List<Book>>((ref) async {
   return response.data ?? [];
 });
 
-/// 首页混合推荐：并发拉 z站 + WeRead，合并为 DisplayBook 列表。
-/// z站 失败/未登录时 graceful fallback 到仅 WeRead。
+/// 首页推荐：z站推荐书单，转为 DisplayBook 列表。
 final homeRecommendedProvider = Provider<AsyncValue<List<DisplayBook>>>((ref) {
   final zlibAsync = ref.watch(recommendedBooksProvider);
-  final wereadAsync = ref.watch(wereadRecommendProvider);
-
-  // 两个来源独立，任一成功即显示
-  final zlibBooks =
-      zlibAsync
-          .whenData((books) => books.map((b) => b.toDisplay()).toList())
-          .valueOrNull ??
-      <DisplayBook>[];
-
-  final wereadBooks =
-      wereadAsync
-          .whenData((books) => books.map((b) => b.toDisplay()).toList())
-          .valueOrNull ??
-      <DisplayBook>[];
-
-  if (zlibAsync is AsyncLoading && wereadAsync is AsyncLoading) {
-    return const AsyncValue.loading();
-  }
-
-  return AsyncValue.data([...zlibBooks, ...wereadBooks]);
+  return zlibAsync.whenData(
+    (books) => books.map((b) => b.toDisplay()).toList(),
+  );
 });
 
 final recentBooksProvider = FutureProvider<List<Book>>((ref) async {

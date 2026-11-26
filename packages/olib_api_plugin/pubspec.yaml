@@ -1,0 +1,13 @@
+name: olib_api_plugin
+description: >-
+  Dart replacement for the private olib_api_plugin package. Same public
+  surface as upstream; HTTP layer ported from the author's MIT-licensed
+  zlib-mcp client. Untested against live upstream.
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+
+dependencies:
+  dio: ^5.4.3+1

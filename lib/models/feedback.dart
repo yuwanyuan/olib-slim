@@ -55,13 +55,6 @@ const feedbackAreas = <FeedbackOption>[
   FeedbackOption('download', '下载', 'Download', Icons.download_outlined),
   FeedbackOption('reader', '阅读器', 'Reader', Icons.chrome_reader_mode_outlined),
   FeedbackOption('shelf', '书架收藏', 'Shelf', Icons.bookmarks_outlined),
-  FeedbackOption(
-    'ai_prescriber',
-    'AI 寻书',
-    'AI finder',
-    Icons.auto_awesome_outlined,
-  ),
-  FeedbackOption('weread', '微信读书', 'WeRead', Icons.chat_bubble_outline),
   FeedbackOption('account', '登录账号', 'Account', Icons.person_outline),
   FeedbackOption('other', '其他', 'Other', Icons.more_horiz),
 ];

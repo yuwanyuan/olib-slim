@@ -6,22 +6,17 @@ name: Build Android APK
 #
 # Required secrets (configure in repo Settings → Secrets and variables → Actions):
 #   KEYSTORE_BASE64        base64-encoded contents of olib-release-key.jks
-#                          generate locally with: base64 -w 0 android/app/olib-release-key.jks
 #   KEYSTORE_PASSWORD      storePassword from android/key.properties
 #   KEY_PASSWORD           keyPassword from android/key.properties
 #   KEY_ALIAS              keyAlias from android/key.properties (currently "olib")
-#   OLIB_API_PLUGIN_DEPLOY_KEY  SSH private key (read-only) for the private
-#                          olib-api-plugin repo. Used to clone the package
-#                          into vendor/olib_api_plugin/ before flutter pub get.
-#                          Generate locally with:
-#                            ssh-keygen -t ed25519 -f olib_api_plugin_deploy -N ""
-#                          Then:
-#                            1. Add olib_api_plugin_deploy.pub as a READ-ONLY
-#                               Deploy key on the private olib-api-plugin repo
-#                               (repo Settings → Deploy keys → Add deploy key)
-#                            2. Paste the contents of olib_api_plugin_deploy
-#                               (the private half) into this Secret
-#                            3. Delete the local key pair after upload
+#
+# All four secrets are OPTIONAL in this fork: when they are missing the build
+# falls back to debug signing (see android/app/build.gradle.kts), which is fine
+# for verification builds but must not be distributed.
+#
+# The upstream workflow also cloned the private olib-api-plugin repo into
+# vendor/. This fork uses the built-in interface stub at
+# packages/olib_api_plugin instead, so no deploy key is needed.
 
 on:
   push:
@@ -93,35 +88,8 @@ jobs:
             exit 1
           fi
 
-      # 拉取私有 olib_api_plugin package 到 vendor/ 目录。pubspec 用 path 依赖，
-      # CI 必须在 flutter pub get 之前把代码 clone 进去。
-      - name: Set up SSH deploy key for olib_api_plugin
-        env:
-          OLIB_API_PLUGIN_DEPLOY_KEY: ${{ secrets.OLIB_API_PLUGIN_DEPLOY_KEY }}
-        run: |
-          if [ -z "$OLIB_API_PLUGIN_DEPLOY_KEY" ]; then
-            echo "::error::OLIB_API_PLUGIN_DEPLOY_KEY secret is missing. See workflow header for setup."
-            exit 1
-          fi
-          mkdir -p ~/.ssh
-          echo "$OLIB_API_PLUGIN_DEPLOY_KEY" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-          ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts 2>/dev/null
-          echo "SSH key installed"
-
-      - name: Clone olib_api_plugin private repo
-        run: |
-          rm -rf vendor/olib_api_plugin
-          mkdir -p vendor
-          git clone --depth 1 git@github.com:shiyi-0x7f/olib-api-plugin.git vendor/olib_api_plugin
-          echo "Cloned olib-api-plugin → vendor/olib_api_plugin/"
-          ls vendor/olib_api_plugin/lib/
-
-      - name: Generate codegen for olib_api_plugin
-        working-directory: vendor/olib_api_plugin
-        run: |
-          dart pub get
-          dart run build_runner build --delete-conflicting-outputs
+      # 本复刻仓库不再从私有仓库拉取 olib_api_plugin:
+      # 接口桩包已内置于 packages/olib_api_plugin,随仓库一起 checkout。
 
       - name: Cache pub
         uses: actions/cache@v4
@@ -154,8 +122,8 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::KEYSTORE_BASE64 secret is missing. Set it before running this workflow."
-            exit 1
+            echo "::warning::KEYSTORE_BASE64 secret is missing — building with the debug signing key. Do not distribute this APK."
+            exit 0
           fi
           echo "$KEYSTORE_BASE64" | base64 -d > android/app/olib-release-key.jks
           # build.gradle.kts reads key.properties from the android/ dir.

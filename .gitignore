@@ -93,6 +93,8 @@ zlibrary_api.dart
 # 私有依赖 — Z-Library API 客户端独立 private repo，CI 通过 SSH deploy key 拉
 # 本地需要手动 clone：git clone git@github.com:shiyi-0x7f/olib-api-plugin.git vendor/olib_api_plugin
 vendor/
+# NOTE(fork): the private plugin is replaced by the committed stub at
+# packages/olib_api_plugin; vendor/ stays ignored for upstream compatibility.
 # Environment / Secrets
 .env
 .env.*

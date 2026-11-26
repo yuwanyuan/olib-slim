@@ -1,9 +1,9 @@
 import '../models/display_book.dart';
 
 /// 书架来源
-enum ShelfSource { library, weread }
+enum ShelfSource { library }
 
-/// 统一书架条目 — 合并 z站收藏和微信读书书架
+/// 统一书架条目 — z站收藏
 class UnifiedShelfItem {
   final ShelfSource source;
   final DisplayBook displayBook;

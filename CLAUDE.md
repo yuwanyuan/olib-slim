@@ -16,14 +16,13 @@ dart run msix:create             # Build Windows MSIX package
 dart run flutter_launcher_icons  # Regenerate app icons
 flutter analyze                  # Run linter
 
-# Code generation (freezed, json_serializable) — runs inside the private plugin, not the app root
-cd vendor/olib_api_plugin && dart pub get && dart run build_runner build --delete-conflicting-outputs
+# No code generation in this fork — `packages/olib_api_plugin` is hand-written.
 
 # Override backend URLs
 flutter run --dart-define=BACKEND_URL=https://... --dart-define=AUTH_URL=https://...
 ```
 
-Generated files (`*.freezed.dart`, `*.g.dart`) live in `vendor/olib_api_plugin` and must be regenerated there after cloning or modifying models. The app itself has no code-generated models.
+This fork replaces the upstream private `olib_api_plugin` package (previously cloned into `vendor/`, which is gitignored) with a Dart port at `packages/olib_api_plugin`. It declares the same public surface (`Book`, `User`, `ApiResponse`, `ZLibraryApi`, `DownloadLimitReachedException`); the HTTP layer is ported from the author's public zlib-mcp client (login / search / download link / profile are verified endpoints, the rest are best-effort). See that package's README for the endpoint-by-endpoint status. There is no `build_runner` codegen.
 
 There are no meaningful unit/widget tests. The `test/` directory contains API debugging scripts and is gitignored.
 

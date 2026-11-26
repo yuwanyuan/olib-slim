@@ -210,9 +210,7 @@ class _BookCardState extends State<BookCard> with SingleTickerProviderStateMixin
 
   Widget _buildCoverBackdrop() {
     final sourceLabel = widget.showSourceBadge
-        ? AppLocalizations.of(context).get(
-            widget.book.isWeread ? 'source_weread' : 'source_zlibrary',
-          )
+        ? AppLocalizations.of(context).get('source_zlibrary')
         : null;
 
     Widget content({ImageProvider? image, bool loading = false}) {
@@ -381,18 +379,17 @@ class _BookCardState extends State<BookCard> with SingleTickerProviderStateMixin
   }
 
   Widget _buildSourceBadge(String label) {
-    final isWeread = widget.book.isWeread;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       decoration: BoxDecoration(
-        color: isWeread ? const Color(0xFF24784D) : const Color(0xFF2B6685),
+        color: const Color(0xFF2B6685),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            isWeread ? Icons.wechat_rounded : Icons.library_books_rounded,
+          const Icon(
+            Icons.library_books_rounded,
             size: 14,
             color: Colors.white,
           ),

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/books_provider.dart';
-import '../../providers/weread_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/update_service.dart';
 import '../../theme/app_colors.dart';
@@ -36,7 +35,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     const SizedBox(),
     const SizedBox(),
   ];
-
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -68,10 +66,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             if (index == 1) {
               Navigator.of(context).pushNamed(AppRoutes.search);
             } else if (index == 2) {
-              Navigator.of(context).pushNamed(AppRoutes.wereadHome);
-            } else if (index == 3) {
               Navigator.of(context).pushNamed(AppRoutes.favorites);
-            } else if (index == 4) {
+            } else if (index == 3) {
               Navigator.of(context).pushNamed(AppRoutes.downloads);
             } else {
               setState(() => _selectedIndex = index);
@@ -87,11 +83,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               icon: const Icon(Icons.search_outlined),
               activeIcon: const Icon(Icons.search),
               label: AppLocalizations.of(context).get('search'),
-            ),
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.menu_book_outlined),
-              activeIcon: const Icon(Icons.menu_book),
-              label: AppLocalizations.of(context).get('weread'),
             ),
             BottomNavigationBarItem(
               icon: const Icon(Icons.library_books_outlined),
@@ -146,11 +137,6 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkForUpdates();
     });
-  }
-
-  /// 寻书入口：BYOK 无需登录，未配置 AI 服务时由寻书页在首次寻书前引导去设置
-  void _openPrescriber() {
-    Navigator.of(context).pushNamed(AppRoutes.prescriber);
   }
 
   Future<void> _checkForUpdates() async {
@@ -311,8 +297,8 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
 
                   const SizedBox(height: 16),
 
-                  // 快捷功能（AI 寻书入口在其中，入口处先校验授权）
-                  HomeQuickActions(onOpenPrescriber: _openPrescriber),
+                  // 快捷功能
+                  const HomeQuickActions(),
 
                   const SizedBox(height: 20),
 
@@ -414,11 +400,6 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
           );
         }
 
-        final notifier = ref.read(wereadRecommendProvider.notifier);
-        final hasMore = notifier.hasMore;
-        // +1 for loading indicator at bottom
-        final itemCount = books.length + (hasMore ? 1 : 0);
-
         return LayoutBuilder(
           builder: (context, constraints) {
             const maxCardWidth = 220.0;
@@ -441,52 +422,23 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
                 crossAxisSpacing: columnSpacing,
                 mainAxisSpacing: 12,
               ),
-              itemCount: itemCount,
+              itemCount: books.length,
               itemBuilder: (context, index) {
-                // 预加载：距底部 6 个时触发
-                if (index >= books.length - 6 && hasMore) {
-                  notifier.loadMore();
-                }
-
-                // 加载指示器
-                if (index >= books.length) {
-                  return const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(16),
-                      child: SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                    ),
-                  );
-                }
-
                 final book = books[index];
-                // 微信读书详情页没有 3D 封面，只给 Z 站书做共享元素过渡
-                final heroTag = book.isWeread
-                    ? null
-                    : bookCoverHeroTag('home', book.id);
+                final heroTag = bookCoverHeroTag('home', book.id);
                 return BookCard(
                   book: book,
                   compact: true,
                   showSourceBadge: true,
                   heroTag: heroTag,
                   onTap: () {
-                    if (book.isWeread) {
-                      Navigator.of(context).pushNamed(
-                        AppRoutes.wereadBookDetail,
-                        arguments: book.id,
-                      );
-                    } else {
-                      Navigator.of(context).pushNamed(
-                        AppRoutes.bookDetail,
-                        arguments: BookDetailArgs(
-                          book: book.asZLibBook!,
-                          heroTag: heroTag,
-                        ),
-                      );
-                    }
+                    Navigator.of(context).pushNamed(
+                      AppRoutes.bookDetail,
+                      arguments: BookDetailArgs(
+                        book: book.asZLibBook!,
+                        heroTag: heroTag,
+                      ),
+                    );
                   },
                 );
               },

@@ -35,9 +35,7 @@ class TextResultTile extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    item.title.isEmpty
-                        ? t.get('weread_untitled_content')
-                        : item.title,
+                    item.title.isEmpty ? t.get('untitled') : item.title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleSmall?.copyWith(

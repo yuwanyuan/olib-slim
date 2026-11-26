@@ -60,14 +60,10 @@ dependencies:
   file_picker: 12.0.0-beta.7
   flutter_inappwebview: ^6.1.5
 
-  mobile_scanner: ^7.1.4
-  qr_flutter: ^4.1.0
-
-  # 私有 Z-API 客户端 + 数据模型,不对外开放。源码在 vendor/olib_api_plugin/
-  # （本地 + CI 都从 private repo 拉取，vendor/ 在 .gitignore 里）
+  # Z-API 客户端 + 数据模型。上游为私有包(CI 原本从私有仓库拉取);
+  # 本复刻仓库使用 packages/olib_api_plugin 中的接口桩包,仅供编译验证。
   olib_api_plugin:
-    path: vendor/olib_api_plugin
-  receive_sharing_intent: ^1.8.0
+    path: packages/olib_api_plugin
   toastification: ^3.2.2
 
 dev_dependencies:

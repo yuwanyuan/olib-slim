@@ -65,9 +65,7 @@ class SearchResultsView extends ConsumerWidget {
             itemCount: groups.length,
             itemBuilder: (_, i) {
               final book = groups[i].primary;
-              final heroTag = book.isWeread
-                  ? null
-                  : bookCoverHeroTag('search', book.id);
+              final heroTag = bookCoverHeroTag('search', book.id);
               return BookCard(
                 book: book,
                 searchResult: true,
@@ -120,7 +118,7 @@ class SearchResultsView extends ConsumerWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final count = t
-        .get(isBooks ? 'search_results_count' : 'weread_search_results_count')
+        .get('search_results_count')
         .replaceAll('{count}', '${state.items.length}');
     final page = state.totalPages != null && state.totalPages! > 1
         ? ' · ${t.get('search_page_progress').replaceAll('{current}', '${state.currentPage}').replaceAll('{total}', '${state.totalPages}')}'
