@@ -41,6 +41,37 @@ Future<void> showManualUpdateCheck(BuildContext context) async {
     await showUpdateDialog(context);
     return;
   }
+
+  // 请求没拿到远端数据时不能报“已是最新”(断网/被墙都会走到这里),
+  // 否则用户会误以为真的没更新。
+  if (UpdateService.lastCheckFailed) {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(isZh ? '检查更新失败' : 'Update check failed'),
+        content: Text(
+          isZh
+              ? '无法连接到更新服务器，请检查网络后重试。'
+              : 'Could not reach the update server. Check your connection and try again.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(isZh ? '关闭' : 'Close'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              showManualUpdateCheck(context);
+            },
+            child: Text(isZh ? '重试' : 'Retry'),
+          ),
+        ],
+      ),
+    );
+    return;
+  }
+
   await showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(

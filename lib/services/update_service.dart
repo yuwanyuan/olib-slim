@@ -52,6 +52,11 @@ class UpdateService {
   /// Flag to indicate app is blocked due to force update (always false here).
   static bool isBlocked = false;
 
+  /// 上一次检查是否没能拿到远端数据(网络不通、非 200、响应格式异常)。
+  /// 手动检查靠它区分「确实已是最新」和「根本没查到」——否则断网时
+  /// 会误报“当前版本已是最新版本”。
+  static bool lastCheckFailed = false;
+
   /// Check for updates (non-blocking, silent on errors)
   static Future<bool> checkForUpdate({bool force = false}) async {
     try {
@@ -61,6 +66,7 @@ class UpdateService {
         debugPrint(
           'UpdateService: Skipping request (checked recently), using cache',
         );
+        lastCheckFailed = false;
         return _applyCached();
       }
 
@@ -77,12 +83,14 @@ class UpdateService {
 
       if (response.statusCode != 200) {
         debugPrint('UpdateService: HTTP ${response.statusCode}');
+        lastCheckFailed = true;
         return _applyCached();
       }
 
       final release = json.decode(utf8.decode(response.bodyBytes));
       if (release is! Map<String, dynamic>) {
         debugPrint('UpdateService: unexpected release payload');
+        lastCheckFailed = true;
         return _applyCached();
       }
 
@@ -91,9 +99,11 @@ class UpdateService {
       await box.put(_cachedForVersionKey, current);
       await box.put(_lastCheckKey, DateTime.now().millisecondsSinceEpoch);
 
+      lastCheckFailed = false;
       return _apply(release);
     } catch (e) {
       debugPrint('UpdateService: Error checking for update: $e');
+      lastCheckFailed = true;
       return _applyCached();
     }
   }
