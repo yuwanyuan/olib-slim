@@ -83,10 +83,14 @@ jobs:
           PUBSPEC_VERSION: ${{ steps.pubspec.outputs.version }}
         run: |
           expected="v$PUBSPEC_VERSION"
-          if [ "$TAG" != "$expected" ]; then
-            echo "::error::Tag '$TAG' does not match pubspec version '$expected'. Run scripts/bump_version.js first."
-            exit 1
-          fi
+          # 测试版用 v1.7.2-beta.1 这类带后缀的 tag,主版本号仍须与 pubspec 一致
+          case "$TAG" in
+            "$expected" | "$expected"-*) ;;
+            *)
+              echo "::error::Tag '$TAG' does not match pubspec version '$expected' (or '$expected-<suffix>' for test builds). Run scripts/bump_version.js first."
+              exit 1
+              ;;
+          esac
 
       # 本复刻仓库不再从私有仓库拉取 olib_api_plugin:
       # 接口桩包已内置于 packages/olib_api_plugin,随仓库一起 checkout。
@@ -347,6 +351,9 @@ jobs:
           tag_name: ${{ github.ref_name }}
           name: Olib Slim ${{ github.ref_name }}
           body_path: release_notes.md
+          # 带后缀的 tag(v1.7.2-beta.1)= 测试版:标成 prerelease,
+          # 这样 /releases/latest 不会返回它,正式用户不会被推去更新。
+          prerelease: ${{ contains(github.ref_name, '-') }}
           fail_on_unmatched_files: true
           files: |
             build/app/outputs/flutter-apk/olib-*.apk

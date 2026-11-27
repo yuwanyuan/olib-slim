@@ -15,8 +15,6 @@
  *   1. pubspec.yaml          → version: x.y.z+buildNumber & msix_version
  *   2. installer.iss         → #define MyAppVersion
  *   3. settings_screen.dart  → hardcoded trailing version text
- *   4. publish_page/version.json  → remote version config
- *   5. publish_page/config.js     → download page version display
  */
 
 const fs = require('fs');
@@ -30,8 +28,6 @@ const FILES = {
   pubspec:        path.join(ROOT, 'pubspec.yaml'),
   installer:      path.join(ROOT, 'installer.iss'),
   settingsScreen: path.join(ROOT, 'lib', 'screens', 'settings', 'settings_screen.dart'),
-  versionJson:    path.join(ROOT, 'publish_page', 'version.json'),
-  configJs:       path.join(ROOT, 'publish_page', 'config.js'),
 };
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -121,46 +117,6 @@ function updateSettingsScreen(version) {
   return true;
 }
 
-function updateVersionJson(version) {
-  const content = readFile(FILES.versionJson);
-  const json = JSON.parse(content);
-
-  const oldVersion = json.version;
-  json.version = version;
-
-  // Update changelog version references
-  if (json.changelog) {
-    if (json.changelog.en) {
-      json.changelog.en = json.changelog.en.replace(/v\d+\.\d+\.\d+/, `v${version}`);
-    }
-    if (json.changelog.zh) {
-      json.changelog.zh = json.changelog.zh.replace(/v\d+\.\d+\.\d+/, `v${version}`);
-    }
-  }
-
-  writeFile(FILES.versionJson, JSON.stringify(json, null, 4) + '\n');
-  return true;
-}
-
-function updateConfigJs(version) {
-  let content = readFile(FILES.configJs);
-
-  // Update version: 'vx.y.z'
-  content = content.replace(
-    /(version:\s*')v?\d+\.\d+\.\d+(')/,
-    `$1v${version}$2`
-  );
-
-  // Update direct download APK filename reference (e.g. o-lib1.0.5.apk → o-lib1.0.6.apk)
-  content = content.replace(
-    /(o-lib)\d+\.\d+\.\d+(\.apk)/g,
-    `$1${version}$2`
-  );
-
-  writeFile(FILES.configJs, content);
-  return true;
-}
-
 // ─── Main ────────────────────────────────────────────────────────────────────
 
 function main() {
@@ -207,8 +163,6 @@ function main() {
     { name: 'pubspec.yaml',                fn: () => updatePubspec(newVersion, buildNumber) },
     { name: 'installer.iss',               fn: () => updateInstaller(newVersion) },
     { name: 'settings_screen.dart',        fn: () => updateSettingsScreen(newVersion) },
-    { name: 'publish_page/version.json',   fn: () => updateVersionJson(newVersion) },
-    { name: 'publish_page/config.js',      fn: () => updateConfigJs(newVersion) },
   ];
 
   let successCount = 0;
